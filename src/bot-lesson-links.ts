@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { timingSafeEqual } from "node:crypto";
 import { Bot, Context, InlineKeyboard } from "grammy";
-import { assignedLesson, makeLessonAssignment } from "./lesson-link.mjs";
+import { assignedLesson, makeLessonAssignment } from "./lesson-link.cjs";
 
 const cabinet = "https://homeworks-lac.vercel.app/ielts/index.html";
 const lessons = new Map([
