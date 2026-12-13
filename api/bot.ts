@@ -3,6 +3,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { Bot, InlineKeyboard, webhookCallback } from "grammy";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { registerLessonCommands, replyWithAssignedLesson, withLessonWebhook } from "../src/bot-lesson-links.js";
 
 type Level = "B2" | "C1" | "C2";
 type Band = "6.0-6.5" | "7.0-7.5" | "7.5-8.0" | "8.0-8.5";
@@ -82,6 +83,7 @@ if (!token) {
 }
 
 const bot = new Bot(token);
+registerLessonCommands(bot);
 
 const ARTICLES_DIR = path.join(process.cwd(), "data", "articles");
 function escapeHtml(text = ""): string {
@@ -372,6 +374,8 @@ function questionKeyboard(
 
 bot.command("start", async (ctx) => {
   const payload = ctx.match;
+
+  if (payload?.startsWith("i_")) return replyWithAssignedLesson(ctx, payload);
 
   if (payload?.startsWith("article_")) {
     const slug = payload.replace("article_", "");
@@ -1188,7 +1192,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).send("Method Not Allowed");
   }
 
-  return handleUpdate(req, res);
+  return withLessonWebhook(req.headers["x-telegram-bot-api-secret-token"], () => handleUpdate(req, res));
 }
 
 const pendingTextAnswers = new Map<
