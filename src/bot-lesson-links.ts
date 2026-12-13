@@ -18,6 +18,7 @@ const fallbackCatalog: Catalog = {
   lessons: [
     { id: "tolkien", title: "Why J.R.R. Tolkien never goes out of date", publication: "economist", band: "8.0" },
     { id: "wild-dogs", title: "Why African wild dogs walk 4,000km", publication: "economist", band: "6.0" },
+    { id: "film-personalities", title: "People prefer films that mirror their personalities", publication: "economist", band: "6.0" },
   ],
 };
 const idPattern = /^[a-z0-9][a-z0-9-]{0,31}$/;
