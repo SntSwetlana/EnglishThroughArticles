@@ -3,7 +3,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { Bot, InlineKeyboard, webhookCallback } from "grammy";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { registerLessonCommands, replyWithAssignedLesson, withLessonWebhook } from "../src/bot-lesson-links.js";
+import { registerLessonCommands, replyWithAssignedLesson, showLessonAdminHome, withLessonWebhook } from "../src/bot-lesson-links.js";
 
 type Level = "B2" | "C1" | "C2";
 type Band = "6.0-6.5" | "7.0-7.5" | "7.5-8.0" | "8.0-8.5";
@@ -390,6 +390,8 @@ bot.command("start", async (ctx) => {
       reply_markup: articleKeyboard(slug, article),
     });
   }
+
+  if (!payload && await showLessonAdminHome(ctx)) return;
 
   await ctx.reply("📚 English Through Articles\n\nUse /articles to choose a reading unit.");
 });

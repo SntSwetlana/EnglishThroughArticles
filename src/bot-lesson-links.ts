@@ -1,14 +1,50 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { timingSafeEqual } from "node:crypto";
-import { Bot, Context, InlineKeyboard } from "grammy";
+import { Bot, Context, GrammyError, InlineKeyboard } from "grammy";
 import { assignedLesson, makeLessonAssignment } from "./lesson-link.cjs";
 
 const cabinet = "https://homeworks-lac.vercel.app/ielts/index.html";
-const lessons = new Map([
-  ["tolkien", "Why J.R.R. Tolkien never goes out of date · IELTS 8.0"],
-  ["wild-dogs", "Why African wild dogs walk 4,000km · IELTS 6.0"],
-]);
+type Publication = { id: string; name: string };
+type Lesson = { id: string; title: string; publication: string; band: string };
+type Catalog = { publications: Publication[]; bands: string[]; lessons: Lesson[] };
+const fallbackCatalog: Catalog = {
+  bands: ["6.0", "7.0", "8.0", "9.0"],
+  publications: [
+    { id: "economist", name: "The Economist" },
+    { id: "new-scientist", name: "New Scientist" },
+    { id: "wsj", name: "The Wall Street Journal" },
+    { id: "new-yorker", name: "The New Yorker" },
+  ],
+  lessons: [
+    { id: "tolkien", title: "Why J.R.R. Tolkien never goes out of date", publication: "economist", band: "8.0" },
+    { id: "wild-dogs", title: "Why African wild dogs walk 4,000km", publication: "economist", band: "6.0" },
+  ],
+};
+const idPattern = /^[a-z0-9][a-z0-9-]{0,31}$/;
+const promptCode = /^Lesson code: ([a-z0-9][a-z0-9-]{0,31})$/m;
 const verifiedUpdate = new AsyncLocalStorage<boolean>();
+let cachedCatalog: { data: Catalog; expires: number } | undefined;
+
+async function loadCatalog(): Promise<Catalog> {
+  if (cachedCatalog && cachedCatalog.expires > Date.now()) return cachedCatalog.data;
+  try {
+    const response = await fetch(new URL("catalog.js", cabinet), { signal: AbortSignal.timeout(2500) });
+    if (!response.ok) return cachedCatalog?.data ?? fallbackCatalog;
+    const source = await response.text();
+    const data = JSON.parse(source.replace(/^\s*window\.ieltsCatalog\s*=\s*/, "").replace(/;\s*$/, "")) as Catalog;
+    if (!Array.isArray(data.publications) || !Array.isArray(data.bands) || !Array.isArray(data.lessons) ||
+        !data.publications.every(item => typeof item?.id === "string" && idPattern.test(item.id) && typeof item.name === "string") ||
+        !data.bands.every(band => typeof band === "string" && /^[1-9]\.0$/.test(band)) ||
+        !data.lessons.every(item => typeof item?.id === "string" && idPattern.test(item.id) && typeof item.title === "string"
+          && data.publications.some(source => source.id === item.publication) && data.bands.includes(item.band))) {
+      return cachedCatalog?.data ?? fallbackCatalog;
+    }
+    cachedCatalog = { data, expires: Date.now() + 60000 };
+    return data;
+  } catch {
+    return cachedCatalog?.data ?? fallbackCatalog;
+  }
+}
 
 export function withLessonWebhook<T>(received: string | string[] | undefined, callback: () => T): T {
   const expected = process.env.IELTS_LINK_WEBHOOK_SECRET;
@@ -23,6 +59,56 @@ function privateUser(ctx: Context): number | undefined {
   return ctx.from.id;
 }
 
+function isLessonAdmin(ctx: Context): boolean {
+  const user = privateUser(ctx);
+  return user !== undefined && String(user) === process.env.IELTS_LINK_ADMIN_ID?.trim();
+}
+
+async function showPicker(ctx: Context, text: string, keyboard: InlineKeyboard) {
+  if (ctx.callbackQuery) {
+    try {
+      await ctx.editMessageText(text, { reply_markup: keyboard });
+      return;
+    } catch (error) {
+      if (error instanceof GrammyError && error.description.includes("message is not modified")) return;
+      if (!(error instanceof GrammyError) || error.error_code !== 400) throw error;
+    }
+  }
+  await ctx.reply(text, { reply_markup: keyboard });
+}
+
+async function showPublications(ctx: Context, catalog: Catalog) {
+  const keyboard = new InlineKeyboard();
+  for (const publication of catalog.publications) keyboard.text(publication.name, "il:p:" + publication.id).row();
+  await showPicker(ctx, "Choose a publication to create a student link.", keyboard);
+}
+
+async function issueStudentLink(ctx: Context, studentId: string, lesson: Lesson) {
+  const assignment = makeLessonAssignment(studentId, lesson.id);
+  if (!assignment) {
+    await ctx.reply("Personal lesson links are temporarily unavailable.");
+    return;
+  }
+  const url = `https://t.me/${ctx.me.username}?start=${assignment}`;
+  await ctx.reply(`${lesson.title} · IELTS ${lesson.band}\n\n${url}\n\nCopy and send this link to your student.`, {
+    link_preview_options: { is_disabled: true },
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "Copy student link", copy_text: { text: url } }],
+        [{ text: "Create another link", callback_data: "il:menu" }],
+      ],
+    },
+  });
+}
+
+export async function showLessonAdminHome(ctx: Context): Promise<boolean> {
+  if (!isLessonAdmin(ctx)) return false;
+  await ctx.reply("English Through Articles", {
+    reply_markup: new InlineKeyboard().text("Create student link", "il:menu").row().text("Browse articles", "articles"),
+  });
+  return true;
+}
+
 export function registerLessonCommands(bot: Bot) {
   bot.command("myid", (ctx) => {
     const user = privateUser(ctx);
@@ -30,38 +116,74 @@ export function registerLessonCommands(bot: Bot) {
   });
 
   bot.command("lessonlink", async (ctx) => {
-    const user = privateUser(ctx);
-    if (!user || String(user) !== process.env.IELTS_LINK_ADMIN_ID?.trim()) return;
-
+    if (!isLessonAdmin(ctx)) return;
+    const catalog = await loadCatalog();
     const args = ctx.match.trim();
+    if (!args) return showPublications(ctx, catalog);
     const match = /^(?:Telegram ID:\s*)?([1-9]\d{0,15})\s+([a-z0-9][a-z0-9-]{0,31})$/i.exec(args);
-    const lesson = match?.[2].toLowerCase();
-    if (!match || !lesson || !lessons.has(lesson)) {
-      return ctx.reply("Use /lessonlink <Telegram ID> <lesson code>.\n\nAvailable lessons:\n" +
-        [...lessons.entries()].map(([code, title]) => `${code} — ${title}`).join("\n"));
-    }
+    const lesson = catalog.lessons.find(item => item.id === match?.[2].toLowerCase());
+    if (!match || !lesson) return ctx.reply("Use /lessonlink to choose a lesson, or /lessonlink <Telegram ID> <lesson code>.");
+    return issueStudentLink(ctx, match[1], lesson);
+  });
 
-    const assignment = makeLessonAssignment(match[1], lesson);
-    if (!assignment) return ctx.reply("Personal lesson links are temporarily unavailable.");
-    const url = `https://t.me/${ctx.me.username}?start=${assignment}`;
-    return ctx.reply(url + "\n\nCopy and send this link to your student.", {
-      link_preview_options: { is_disabled: true },
-      reply_markup: { inline_keyboard: [[{ text: "Copy student link", copy_text: { text: url } }]] },
-    });
+  bot.callbackQuery(/^il:/, async (ctx) => {
+    if (!isLessonAdmin(ctx)) return;
+    await ctx.answerCallbackQuery();
+    const catalog = await loadCatalog();
+    const [, action, id, band] = ctx.callbackQuery.data.split(":");
+    if (action === "menu") return showPublications(ctx, catalog);
+    if (action === "l") {
+      const lesson = catalog.lessons.find(item => item.id === id);
+      if (!lesson) return showPublications(ctx, catalog);
+      return ctx.reply(`${lesson.title} · IELTS ${lesson.band}\n\nReply with the student's Telegram ID or paste their /myid reply.\n\nLesson code: ${lesson.id}`, {
+        reply_markup: { force_reply: true, input_field_placeholder: "Telegram ID" },
+      });
+    }
+    const publication = catalog.publications.find(item => item.id === id);
+    if (!publication) return showPublications(ctx, catalog);
+    if (action === "p") {
+      const keyboard = new InlineKeyboard();
+      for (const level of catalog.bands) {
+        const total = catalog.lessons.filter(item => item.publication === publication.id && item.band === level).length;
+        keyboard.text(`IELTS ${level} · ${total}`, `il:b:${publication.id}:${level}`).row();
+      }
+      keyboard.text("‹ Publications", "il:menu");
+      return showPicker(ctx, publication.name + "\n\nChoose an IELTS level.", keyboard);
+    }
+    if (action !== "b" || !catalog.bands.includes(band)) return showPublications(ctx, catalog);
+    const lessons = catalog.lessons.filter(item => item.publication === publication.id && item.band === band);
+    const keyboard = new InlineKeyboard();
+    for (const lesson of lessons) keyboard.text(lesson.title, "il:l:" + lesson.id).row();
+    keyboard.text("‹ IELTS levels", "il:p:" + publication.id).text("‹ Publications", "il:menu");
+    const hint = lessons.length ? "Choose an article." : "No articles are available at this level yet.";
+    return showPicker(ctx, `${publication.name} · IELTS ${band}\n\n${hint}`, keyboard);
+  });
+
+  bot.on("message:text", async (ctx, next) => {
+    if (!isLessonAdmin(ctx) || ctx.message.text.startsWith("/")) return next();
+    const prompt = ctx.message.reply_to_message;
+    if (prompt?.from?.id !== ctx.me.id || !prompt.text?.includes("Reply with the student's Telegram ID")) return next();
+    const code = promptCode.exec(prompt.text)?.[1];
+    if (!code) return next();
+    const student = /^(?:Telegram ID:\s*)?([1-9]\d{0,15})$/i.exec(ctx.message.text.trim())?.[1];
+    const lesson = (await loadCatalog()).lessons.find(item => item.id === code);
+    if (!lesson) return ctx.reply("This lesson is unavailable. Use /lessonlink to choose another.");
+    if (!student) return ctx.reply("Reply to the lesson prompt with the numeric Telegram ID or the full /myid reply.");
+    return issueStudentLink(ctx, student, lesson);
   });
 }
 
 export async function replyWithAssignedLesson(ctx: Context, payload: string): Promise<void> {
   const user = privateUser(ctx);
   if (!user) return;
-  const lesson = assignedLesson(payload, user);
-  const title = lesson && lessons.get(lesson);
-  if (!lesson || !title) {
+  const id = assignedLesson(payload, user);
+  const lesson = id && (await loadCatalog()).lessons.find(item => item.id === id);
+  if (!lesson) {
     await ctx.reply("This lesson link is unavailable for your Telegram account.");
     return;
   }
   const url = new URL(cabinet);
-  url.searchParams.set("lesson", lesson);
+  url.searchParams.set("lesson", lesson.id);
   url.searchParams.set("assignment", payload);
-  await ctx.reply(title, { reply_markup: new InlineKeyboard().webApp("Open lesson", url.href) });
+  await ctx.reply(`${lesson.title} · IELTS ${lesson.band}`, { reply_markup: new InlineKeyboard().webApp("Open lesson", url.href) });
 }
