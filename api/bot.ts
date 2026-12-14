@@ -1,9 +1,9 @@
 import "dotenv/config";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { Bot, InlineKeyboard, webhookCallback } from "grammy";
+import { Bot, InlineKeyboard, webhookCallback, type Context } from "grammy";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { registerLessonCommands, replyWithAssignedLesson, showLessonAdminHome, withLessonWebhook } from "../src/bot-lesson-links.js";
+import { addIeltsMenuLinks, registerLessonCommands, replyWithAssignedLesson, showLessonAdminHome, withLessonWebhook } from "../src/bot-lesson-links.js";
 
 type Level = "B2" | "C1" | "C2";
 type Band = "6.0-6.5" | "7.0-7.5" | "7.5-8.0" | "8.0-8.5";
@@ -238,13 +238,14 @@ async function partHeader(slug: string, part: Part): Promise<string> {
   );
 }
 
-function articlesMenuKeyboard(): InlineKeyboard {
-  return new InlineKeyboard()
+function articlesMenuKeyboard(ctx: Context): InlineKeyboard {
+  const keyboard = new InlineKeyboard()
     .text("🎯 By IELTS Band", "bands")
     .row()
     .text("🧭 By Topic", "topics")
     .row()
     .text("📚 All Articles", "articles-all");
+  return addIeltsMenuLinks(ctx, keyboard);
 }
 async function bandsKeyboard(): Promise<InlineKeyboard> {
   const articles = await getArticles();
@@ -393,12 +394,16 @@ bot.command("start", async (ctx) => {
 
   if (!payload && await showLessonAdminHome(ctx)) return;
 
+  if (ctx.chat.type === "private") {
+    await ctx.reply("📚 English Through Articles", { reply_markup: articlesMenuKeyboard(ctx) });
+    return;
+  }
   await ctx.reply("📚 English Through Articles\n\nUse /articles to choose a reading unit.");
 });
 
 bot.command("articles", async (ctx) => {
   await ctx.reply("📚 Choose how to browse articles:", {
-    reply_markup: articlesMenuKeyboard(),
+    reply_markup: articlesMenuKeyboard(ctx),
   });
 });
 
@@ -406,7 +411,7 @@ bot.callbackQuery("articles", async (ctx) => {
   await ctx.answerCallbackQuery();
 
   await safeEditOrReply(ctx, "📚 Choose how to browse articles:", {
-    reply_markup: articlesMenuKeyboard(),
+    reply_markup: articlesMenuKeyboard(ctx),
   });
 });
 bot.callbackQuery("bands", async (ctx) => {

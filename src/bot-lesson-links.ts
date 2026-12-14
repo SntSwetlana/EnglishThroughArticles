@@ -66,6 +66,15 @@ function isLessonAdmin(ctx: Context): boolean {
   return user !== undefined && String(user) === process.env.IELTS_LINK_ADMIN_ID?.trim();
 }
 
+export function addIeltsMenuLinks(ctx: Context, keyboard: InlineKeyboard): InlineKeyboard {
+  if (ctx.chat?.type === "private") {
+    if (keyboard.inline_keyboard[keyboard.inline_keyboard.length - 1]?.length) keyboard.row();
+    keyboard.webApp("Open IELTS library", cabinet);
+    if (isLessonAdmin(ctx)) keyboard.row().text("Create student link", "il:menu");
+  }
+  return keyboard;
+}
+
 async function showPicker(ctx: Context, text: string, keyboard: InlineKeyboard) {
   if (ctx.callbackQuery) {
     try {
@@ -106,12 +115,17 @@ async function issueStudentLink(ctx: Context, studentId: string, lesson: Lesson)
 export async function showLessonAdminHome(ctx: Context): Promise<boolean> {
   if (!isLessonAdmin(ctx)) return false;
   await ctx.reply("English Through Articles", {
-    reply_markup: new InlineKeyboard().text("Create student link", "il:menu").row().text("Browse articles", "articles"),
+    reply_markup: addIeltsMenuLinks(ctx, new InlineKeyboard().text("Browse articles", "articles")),
   });
   return true;
 }
 
 export function registerLessonCommands(bot: Bot) {
+  bot.command("ielts", async (ctx) => {
+    if (ctx.chat.type !== "private") return;
+    await ctx.reply("IELTS Academic Library", { reply_markup: addIeltsMenuLinks(ctx, new InlineKeyboard()) });
+  });
+
   bot.command("myid", (ctx) => {
     const user = privateUser(ctx);
     if (user) return ctx.reply(`Telegram ID: ${user}`);
