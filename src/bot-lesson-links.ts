@@ -27,6 +27,11 @@ const fallbackCatalog: Catalog = {
     { id: "china-university-access", title: "China shelters its universities and their staff from outsiders", publication: "economist", band: "6.0" },
     { id: "china-visa-free-travel", title: "China is opening up to the world, 30 days at a time", publication: "economist", band: "6.0" },
     { id: "fury-joshua-showdown", title: "The long-awaited Fury-Joshua showdown closes a golden chapter", publication: "economist", band: "6.0" },
+    { id: "cold-cap-study", title: "Cooling the head may treat depression", publication: "new-scientist", band: "7.0" },
+    { id: "blade-runner-review", title: "Put to the test", publication: "new-scientist", band: "7.0" },
+    { id: "new-lunar-race", title: "The 21st-century space race", publication: "new-scientist", band: "7.0" },
+    { id: "el-nino-heat-budget", title: "El Niño will slow Earth's warming", publication: "new-scientist", band: "8.0" },
+    { id: "deep-earth-mysteries", title: "Mysteries of the deep Earth", publication: "new-scientist", band: "8.0" },
   ],
 };
 const idPattern = /^[a-z0-9][a-z0-9-]{0,31}$/;
@@ -77,6 +82,9 @@ export function addIeltsMenuLinks(ctx: Context, keyboard: InlineKeyboard): Inlin
   if (ctx.chat?.type === "private") {
     if (keyboard.inline_keyboard[keyboard.inline_keyboard.length - 1]?.length) keyboard.row();
     keyboard.webApp("Open IELTS library", cabinet);
+    const grammar = new URL(cabinet);
+    grammar.searchParams.set("grammar", "b1-plus");
+    keyboard.row().webApp("Grammar B1+", grammar.href);
     if (isLessonAdmin(ctx)) keyboard.row().text("Create student link", "il:menu");
   }
   return keyboard;
