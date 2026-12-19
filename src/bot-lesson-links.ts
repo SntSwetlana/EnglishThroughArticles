@@ -5,8 +5,12 @@ import { assignedLesson, makeLessonAssignment } from "./lesson-link.cjs";
 
 const cabinet = "https://homeworks-lac.vercel.app/ielts/index.html";
 type Publication = { id: string; name: string };
-type Lesson = { id: string; title: string; publication: string; band: string };
+type Lesson = { id: string; title: string; publication: string; band: string; date?: string };
 type Catalog = { publications: Publication[]; bands: string[]; lessons: Lesson[] };
+function publicationOrder({ date }: Lesson): number {
+  const parts = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(date ?? "");
+  return parts ? Number(parts[3] + parts[2] + parts[1]) : 0;
+}
 const fallbackCatalog: Catalog = {
   bands: ["6.0", "7.0", "8.0", "9.0"],
   publications: [
@@ -16,22 +20,22 @@ const fallbackCatalog: Catalog = {
     { id: "new-yorker", name: "The New Yorker" },
   ],
   lessons: [
-    { id: "tolkien", title: "Why J.R.R. Tolkien never goes out of date", publication: "economist", band: "8.0" },
-    { id: "wild-dogs", title: "Why African wild dogs walk 4,000km", publication: "economist", band: "6.0" },
-    { id: "film-personalities", title: "People prefer films that mirror their personalities", publication: "economist", band: "6.0" },
-    { id: "diana-revenge", title: "The price of Princess Diana’s revenge", publication: "economist", band: "7.0" },
-    { id: "hengdian-film-studios", title: "Everyone’s a star in China’s Hollywood", publication: "economist", band: "6.0" },
-    { id: "panettone-christmas", title: "How Italian panettone became a British Christmas staple", publication: "economist", band: "6.0" },
-    { id: "family-gold-loans", title: "Indians are borrowing against their family gold", publication: "economist", band: "6.0" },
-    { id: "food-on-the-table", title: "How long should you leave food on the table?", publication: "economist", band: "6.0" },
-    { id: "china-university-access", title: "China shelters its universities and their staff from outsiders", publication: "economist", band: "6.0" },
-    { id: "china-visa-free-travel", title: "China is opening up to the world, 30 days at a time", publication: "economist", band: "6.0" },
-    { id: "fury-joshua-showdown", title: "The long-awaited Fury-Joshua showdown closes a golden chapter", publication: "economist", band: "6.0" },
-    { id: "cold-cap-study", title: "Cooling the head may treat depression", publication: "new-scientist", band: "7.0" },
-    { id: "blade-runner-review", title: "Put to the test", publication: "new-scientist", band: "7.0" },
-    { id: "new-lunar-race", title: "The 21st-century space race", publication: "new-scientist", band: "7.0" },
-    { id: "el-nino-heat-budget", title: "El Niño will slow Earth's warming", publication: "new-scientist", band: "8.0" },
-    { id: "deep-earth-mysteries", title: "Mysteries of the deep Earth", publication: "new-scientist", band: "8.0" },
+    { id: "hengdian-film-studios", title: "Everyone’s a star in China’s Hollywood", publication: "economist", band: "6.0", date: "17/12/2026" },
+    { id: "panettone-christmas", title: "How Italian panettone became a British Christmas staple", publication: "economist", band: "6.0", date: "17/12/2026" },
+    { id: "family-gold-loans", title: "Indians are borrowing against their family gold", publication: "economist", band: "6.0", date: "17/12/2026" },
+    { id: "food-on-the-table", title: "How long should you leave food on the table?", publication: "economist", band: "6.0", date: "17/12/2026" },
+    { id: "cold-cap-study", title: "Cooling the head may treat depression", publication: "new-scientist", band: "7.0", date: "12/12/2026" },
+    { id: "blade-runner-review", title: "Put to the test", publication: "new-scientist", band: "7.0", date: "12/12/2026" },
+    { id: "new-lunar-race", title: "The 21st-century space race", publication: "new-scientist", band: "7.0", date: "12/12/2026" },
+    { id: "el-nino-heat-budget", title: "El Niño will slow Earth's warming", publication: "new-scientist", band: "8.0", date: "12/12/2026" },
+    { id: "deep-earth-mysteries", title: "Mysteries of the deep Earth", publication: "new-scientist", band: "8.0", date: "12/12/2026" },
+    { id: "film-personalities", title: "People prefer films that mirror their personalities", publication: "economist", band: "6.0", date: "10/12/2026" },
+    { id: "tolkien", title: "Why J.R.R. Tolkien never goes out of date", publication: "economist", band: "8.0", date: "10/12/2026" },
+    { id: "diana-revenge", title: "The price of Princess Diana’s revenge", publication: "economist", band: "7.0", date: "10/12/2026" },
+    { id: "china-university-access", title: "China shelters its universities and their staff from outsiders", publication: "economist", band: "6.0", date: "10/12/2026" },
+    { id: "china-visa-free-travel", title: "China is opening up to the world, 30 days at a time", publication: "economist", band: "6.0", date: "10/12/2026" },
+    { id: "fury-joshua-showdown", title: "The long-awaited Fury-Joshua showdown closes a golden chapter", publication: "economist", band: "6.0", date: "10/12/2026" },
+    { id: "wild-dogs", title: "Why African wild dogs walk 4,000km", publication: "economist", band: "6.0", date: "03/12/2026" },
   ],
 };
 const idPattern = /^[a-z0-9][a-z0-9-]{0,31}$/;
@@ -182,7 +186,8 @@ export function registerLessonCommands(bot: Bot) {
       return showPicker(ctx, publication.name + "\n\nChoose an IELTS level.", keyboard);
     }
     if (action !== "b" || !catalog.bands.includes(band)) return showPublications(ctx, catalog);
-    const lessons = catalog.lessons.filter(item => item.publication === publication.id && item.band === band);
+    const lessons = catalog.lessons.filter(item => item.publication === publication.id && item.band === band)
+      .sort((a, b) => publicationOrder(b) - publicationOrder(a));
     const keyboard = new InlineKeyboard();
     for (const lesson of lessons) keyboard.text(lesson.title, "il:l:" + lesson.id).row();
     keyboard.text("‹ IELTS levels", "il:p:" + publication.id).text("‹ Publications", "il:menu");
