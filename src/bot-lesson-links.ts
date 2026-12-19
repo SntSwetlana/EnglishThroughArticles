@@ -20,6 +20,13 @@ const fallbackCatalog: Catalog = {
     { id: "wild-dogs", title: "Why African wild dogs walk 4,000km", publication: "economist", band: "6.0" },
     { id: "film-personalities", title: "People prefer films that mirror their personalities", publication: "economist", band: "6.0" },
     { id: "diana-revenge", title: "The price of Princess Diana’s revenge", publication: "economist", band: "7.0" },
+    { id: "hengdian-film-studios", title: "Everyone’s a star in China’s Hollywood", publication: "economist", band: "6.0" },
+    { id: "panettone-christmas", title: "How Italian panettone became a British Christmas staple", publication: "economist", band: "6.0" },
+    { id: "family-gold-loans", title: "Indians are borrowing against their family gold", publication: "economist", band: "6.0" },
+    { id: "food-on-the-table", title: "How long should you leave food on the table?", publication: "economist", band: "6.0" },
+    { id: "china-university-access", title: "China shelters its universities and their staff from outsiders", publication: "economist", band: "6.0" },
+    { id: "china-visa-free-travel", title: "China is opening up to the world, 30 days at a time", publication: "economist", band: "6.0" },
+    { id: "fury-joshua-showdown", title: "The long-awaited Fury-Joshua showdown closes a golden chapter", publication: "economist", band: "6.0" },
   ],
 };
 const idPattern = /^[a-z0-9][a-z0-9-]{0,31}$/;
