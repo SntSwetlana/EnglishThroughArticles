@@ -215,7 +215,7 @@ export async function replyWithAssignedLesson(ctx: Context, payload: string): Pr
   const id = assignedLesson(payload, user);
   const lesson = id && (await loadCatalog()).lessons.find(item => item.id === id);
   if (!lesson) {
-    await ctx.reply("This lesson link is unavailable for your Telegram account.");
+    await ctx.reply("This personal link opens only for the Telegram account it was assigned to. Use /myid in this chat to check the ID you gave your teacher.");
     return;
   }
   const url = new URL(cabinet);
