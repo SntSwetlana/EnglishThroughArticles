@@ -12,14 +12,18 @@ function publicationOrder({ date }: Lesson): number {
   return parts ? Number(parts[3] + parts[2] + parts[1]) : 0;
 }
 const fallbackCatalog: Catalog = {
-  bands: ["6.0", "7.0", "8.0", "9.0"],
+  bands: ["5.5", "6.0", "7.0", "8.0", "9.0"],
   publications: [
     { id: "economist", name: "The Economist" },
     { id: "new-scientist", name: "New Scientist" },
+    { id: "psychology-now", name: "Psychology Now" },
     { id: "wsj", name: "The Wall Street Journal" },
     { id: "new-yorker", name: "The New Yorker" },
   ],
   lessons: [
+    { id: "talk-yourself-sleepy", title: "Talk Yourself Sleepy", publication: "psychology-now", band: "5.5" },
+    { id: "trust-your-instincts", title: "When to Trust Your Instincts", publication: "psychology-now", band: "5.5" },
+    { id: "why-we-fall-for-fads", title: "Why We Fall for Fads", publication: "psychology-now", band: "5.5" },
     { id: "hengdian-film-studios", title: "Everyone’s a star in China’s Hollywood", publication: "economist", band: "6.0", date: "17/12/2026" },
     { id: "panettone-christmas", title: "How Italian panettone became a British Christmas staple", publication: "economist", band: "6.0", date: "17/12/2026" },
     { id: "family-gold-loans", title: "Indians are borrowing against their family gold", publication: "economist", band: "6.0", date: "17/12/2026" },
@@ -52,7 +56,7 @@ async function loadCatalog(): Promise<Catalog> {
     const data = JSON.parse(source.replace(/^\s*window\.ieltsCatalog\s*=\s*/, "").replace(/;\s*$/, "")) as Catalog;
     if (!Array.isArray(data.publications) || !Array.isArray(data.bands) || !Array.isArray(data.lessons) ||
         !data.publications.every(item => typeof item?.id === "string" && idPattern.test(item.id) && typeof item.name === "string") ||
-        !data.bands.every(band => typeof band === "string" && /^[1-9]\.0$/.test(band)) ||
+        !data.bands.every(band => typeof band === "string" && /^(?:[1-8]\.[05]|9\.0)$/.test(band)) ||
         !data.lessons.every(item => typeof item?.id === "string" && idPattern.test(item.id) && typeof item.title === "string"
           && data.publications.some(source => source.id === item.publication) && data.bands.includes(item.band))) {
       return cachedCatalog?.data ?? fallbackCatalog;
@@ -86,6 +90,10 @@ export function addIeltsMenuLinks(ctx: Context, keyboard: InlineKeyboard): Inlin
   if (ctx.chat?.type === "private") {
     if (keyboard.inline_keyboard[keyboard.inline_keyboard.length - 1]?.length) keyboard.row();
     keyboard.webApp("Open IELTS library", cabinet);
+    const psychology = new URL(cabinet);
+    psychology.searchParams.set("publication", "psychology-now");
+    psychology.searchParams.set("band", "5.5");
+    keyboard.row().webApp("Psychology Now · IELTS 5.5", psychology.href);
     const grammar = new URL(cabinet);
     grammar.searchParams.set("grammar", "b1-plus");
     keyboard.row().webApp("Grammar B1+", grammar.href);
