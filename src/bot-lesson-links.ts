@@ -12,7 +12,7 @@ function publicationOrder({ date }: Lesson): number {
   return parts ? Number(parts[3] + parts[2] + parts[1]) : 0;
 }
 const fallbackCatalog: Catalog = {
-  bands: ["5.5", "6.0", "7.0", "8.0", "9.0"],
+  bands: ["5.5", "6.0", "6.5", "7.0", "8.0", "9.0"],
   publications: [
     { id: "economist", name: "The Economist" },
     { id: "new-scientist", name: "New Scientist" },
@@ -97,6 +97,8 @@ export function addIeltsMenuLinks(ctx: Context, keyboard: InlineKeyboard): Inlin
     const grammar = new URL(cabinet);
     grammar.searchParams.set("grammar", "b1-plus");
     keyboard.row().webApp("Grammar B1+", grammar.href);
+    grammar.searchParams.set("grammar", "b2");
+    keyboard.webApp("Grammar B2", grammar.href);
     if (isLessonAdmin(ctx)) keyboard.row().text("Create student link", "il:menu");
   }
   return keyboard;
