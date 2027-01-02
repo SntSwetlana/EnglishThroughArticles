@@ -5,8 +5,8 @@ import { assignedLesson, makeLessonAssignment } from "./lesson-link.cjs";
 
 const cabinet = "https://homeworks-lac.vercel.app/ielts/index.html";
 type Publication = { id: string; name: string };
-type Lesson = { id: string; title: string; publication: string; band: string; date?: string };
-type Catalog = { publications: Publication[]; bands: string[]; lessons: Lesson[] };
+type Lesson = { id: string; title: string; publication: string; band: string; date?: string; reading?: "january" | "course"; audioOnly?: boolean };
+type Catalog = { publications: Publication[]; bands: string[]; lessons: Lesson[]; readings?: Lesson[] };
 function publicationOrder({ date }: Lesson): number {
   const parts = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(date ?? "");
   return parts ? Number(parts[3] + parts[2] + parts[1]) : 0;
@@ -61,8 +61,13 @@ async function loadCatalog(): Promise<Catalog> {
           && data.publications.some(source => source.id === item.publication) && data.bands.includes(item.band))) {
       return cachedCatalog?.data ?? fallbackCatalog;
     }
-    cachedCatalog = { data, expires: Date.now() + 60000 };
-    return data;
+    const readings = Array.isArray(data.readings) ? data.readings.filter(item => item && !item.audioOnly &&
+      typeof item.id === "string" && idPattern.test(item.id) && typeof item.title === "string" &&
+      (item.reading === "january" || item.reading === "course") &&
+      data.publications.some(source => source.id === item.publication) && data.bands.includes(item.band)) : [];
+    const published = { ...data, lessons: [...data.lessons, ...readings] };
+    cachedCatalog = { data: published, expires: Date.now() + 60000 };
+    return published;
   } catch {
     return cachedCatalog?.data ?? fallbackCatalog;
   }
@@ -99,6 +104,10 @@ export function addIeltsMenuLinks(ctx: Context, keyboard: InlineKeyboard): Inlin
     keyboard.row().webApp("Grammar B1+", grammar.href);
     grammar.searchParams.set("grammar", "b2");
     keyboard.webApp("Grammar B2", grammar.href);
+    grammar.searchParams.set("grammar", "b2-plus");
+    keyboard.row().webApp("Grammar B2+", grammar.href);
+    grammar.searchParams.set("grammar", "c1");
+    keyboard.webApp("Grammar C1", grammar.href);
     if (isLessonAdmin(ctx)) keyboard.row().text("Create student link", "il:menu");
   }
   return keyboard;
@@ -229,7 +238,7 @@ export async function replyWithAssignedLesson(ctx: Context, payload: string): Pr
     return;
   }
   const url = new URL(cabinet);
-  url.searchParams.set("lesson", lesson.id);
+  url.searchParams.set(lesson.reading ? "reading" : "lesson", lesson.id);
   url.searchParams.set("assignment", payload);
-  await ctx.reply(`${lesson.title} · IELTS ${lesson.band}`, { reply_markup: new InlineKeyboard().webApp("Open lesson", url.href) });
+  await ctx.reply(`${lesson.title} · IELTS ${lesson.band}`, { reply_markup: new InlineKeyboard().webApp(lesson.reading ? "Open article" : "Open lesson", url.href) });
 }
